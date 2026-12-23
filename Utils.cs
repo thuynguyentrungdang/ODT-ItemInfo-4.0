@@ -28,6 +28,7 @@ public static class Utils
 	private static double _dollarRatio;
 	private static string _userLocale = null!;
 	private static ModTranslation _translation = null!;
+	private static readonly HashSet<string> _failedLookups = [];
 	private static Dictionary<MongoId, Quest> _quests = null!;
 	private static TemplateTable _templateTable = null!;
 	private static Dictionary<MongoId, TemplateItem> _items = null!;
@@ -102,10 +103,18 @@ public static class Utils
 		    return _items[itemId].Properties?.Name ?? // If THIS fails, the modmaker REALLY fucked up
 		           "GetItemName() null Name";
 	    } 
-	    catch (Exception)
+	    catch (Exception e)
 	    {
+		    WarnLookupFailed("GetItemName", itemId, e);
 		    return "GetItemName() caught Exception";
 	    }
+    }
+
+    // Once per method and item, so a broken item cannot flood the log
+    private static void WarnLookupFailed(string method, string itemId, Exception e)
+    {
+	    if (_failedLookups.Add(method + " " + itemId))
+		    _logger.Warning($"[ItemInfo] {method} failed for item '{itemId}': {e.Message}");
     }
 
     public static string GetItemShortName(string itemId, string locale = "en")
@@ -121,8 +130,9 @@ public static class Utils
 		    return _items[itemId].Properties?.ShortName ?? 
 		           "GetItemShortName() null ShortName";
 	    }
-	    catch (Exception)
+	    catch (Exception e)
 	    {
+		    WarnLookupFailed("GetItemShortName", itemId, e);
 		    return "GetItemShortName() caught Exception";
 	    }
     }
@@ -140,8 +150,9 @@ public static class Utils
 		    return _items[itemId].Properties?.Description ?? 
 		           "GetItemDescription() null Description";
 	    }
-	    catch (Exception)
+	    catch (Exception e)
 	    {
+		    WarnLookupFailed("GetItemDescription", itemId, e);
 		    return "GetItemDescription() caught Exception";
 	    }
     }
@@ -171,11 +182,11 @@ public static class Utils
 		    price.ToString(CultureInfo.GetCultureInfo("en-US"));
     }
 
-    public static int GetItemSlotDensity(TemplateItemProperties properties)
+    public static double GetItemSlotDensity(TemplateItemProperties properties)
     {
 	    return properties.Width == 0 || properties.Height == 0 || properties.StackMaxSize == 0
 		    ? -1
-		    : properties.Width * properties.Height / properties.StackMaxSize;
+		    : (double)properties.Width * properties.Height / properties.StackMaxSize;
     }
 
     public static HandbookItem? GetItemInHandbook(string itemId)
@@ -760,7 +771,8 @@ public static class Utils
 		return baseBarterString.ToString();
 	}
 
-	// Quests carry no QuestName: use the English locale, then the quest's own English texts. Empty if neither has one.
+	// Quests carry no QuestName: use the English locale, then the quest's own English texts (serves
+	// custom-quest mods that ship no global locale entry). Empty if neither has one.
 	private static string GetQuestName(MongoId questId, Quest quest)
 	{
 		string? name = _locales["en"].GetValueOrDefault(questId + " name");
@@ -825,20 +837,12 @@ public static class Utils
 				                   "\n");
 			}
 
-			// Nameless quests without both reward lists are skipped rather than treated as broken data
-			if ((quest.Rewards?.GetValueOrDefault("Started") is null ||
-			     quest.Rewards.GetValueOrDefault("Success") is null) &&
-			    GetQuestName(questId, quest) == "")
-				continue;
-
 			List<Reward> questRewards = [];
-
-			// Combine Started + Success lists
-			questRewards.AddRange(_quests[questId].Rewards?["Started"] ?? 
-			                      throw new NullReferenceException("_quests[questId].Rewards?[\"Started\"] is null"));
-			questRewards.AddRange(_quests[questId].Rewards?["Success"] ?? 
-			                      throw new NullReferenceException("_quests[questId].Rewards?[\"Success\"] is null"));
-
+			
+			// Combine Started + Success lists, either may be absent
+			questRewards.AddRange(quest.Rewards?.GetValueOrDefault("Started") ?? []);
+			questRewards.AddRange(quest.Rewards?.GetValueOrDefault("Success") ?? []);
+			
 			// Filter manually for type == "AssortmentUnlock"
 			List<Reward> filteredRewards = [];
 
@@ -854,12 +858,8 @@ public static class Utils
 			{
 				foreach (Reward questReward in questRewards)
 				{
-					// Not "is null": on a union type that is C# 15 pattern matching
-					if (!questReward.TraderId.HasValue)
-						continue;
-					
 					MongoId questGiverId = _quests[questId].TraderId;
-					string? traderId = questReward.TraderId.ToString();
+					string? traderId = questReward.TraderId?.ToString();
 					
 					if (traderId is null)
 						continue;
@@ -941,7 +941,7 @@ public static class Utils
 			List<Requirement>? requirements = recipe.Requirements;
 				
 			if (requirements is null ||
-			    ((bool)recipe.Locked &&
+			    (recipe.Locked &&
 			     requirements.All(x => x.QuestId is not null)))
 				continue;
 			
@@ -950,7 +950,7 @@ public static class Utils
 			componentString.Clear();
 			recipeDivision.Clear();
 			questReq.Clear();
-			recipeAreaString.Clear().Append(GetCraftingAreaName((int)recipe.AreaType!, locale));
+			recipeAreaString.Clear().Append(GetCraftingAreaName((int)recipe.AreaType, locale));
 			
 			foreach (Requirement requirement in requirements)
 			{
@@ -960,7 +960,7 @@ public static class Utils
 				switch (requirement.Type)
 				{
 					case "Area":
-						recipeAreaString.Clear().Append(GetCraftingAreaName((int)recipe.AreaType!, locale) +
+						recipeAreaString.Clear().Append(GetCraftingAreaName((int)recipe.AreaType, locale) +
 						                                " " +
 						                                _translation.Language[locale]["lv"] +
 						                                requirement.RequiredLevel);
@@ -1008,11 +1008,10 @@ public static class Utils
 						if (requirement.QuestId is null)
 							break;
 
-						if (_locales[locale].ContainsKey(requirement.QuestId))
+						if (_locales[locale].TryGetValue(requirement.QuestId + " name", out string? craftQuestName) &&
+						    !string.IsNullOrEmpty(craftQuestName))
 						{
-							questReq.Clear().Append(" " +
-							                        _locales[locale][requirement.QuestId + " name"] +
-							                        "✔)");
+							questReq.Clear().Append(" (" + craftQuestName + "✔)");
 						}
 
 						break;
@@ -1030,22 +1029,19 @@ public static class Utils
 
 			if (recipe.EndProduct == "59faff1d86f7746c51718c9c")
 			{
-				double? bitcoinTime = recipe.ProductionTime;
+				double bitcoinTime = recipe.ProductionTime;
 
-				if (bitcoinTime is null) 
-					continue;
-				
 				craftableString.Append(_translation.Language[locale]["Crafted"] +
 				                   " @ " +
 				                   recipeAreaString +
 				                   " | 1x GPU:" +
-				                   ConvertTime(GpuTime(1, (double)bitcoinTime), locale) +
+				                   ConvertTime(GpuTime(1, bitcoinTime), locale) +
 				                   ", 10x GPU: " +
-				                   ConvertTime(GpuTime(10, (double)bitcoinTime), locale) +
+				                   ConvertTime(GpuTime(10, bitcoinTime), locale) +
 				                   ", 25x GPU: " +
-				                   ConvertTime(GpuTime(25, (double)bitcoinTime), locale) +
+				                   ConvertTime(GpuTime(25, bitcoinTime), locale) +
 				                   ", 50x GPU: " +
-				                   ConvertTime(GpuTime(50, (double)bitcoinTime), locale));
+				                   ConvertTime(GpuTime(50, bitcoinTime), locale));
 			}
 			else
 			{

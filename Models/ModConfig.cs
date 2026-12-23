@@ -127,7 +127,7 @@ public class ModConfig
 	{
 		[JsonPropertyName("enabled")]
 		public bool Enabled { get; set; }
-		[JsonPropertyName("FIRInName")]
+		[JsonPropertyName("FIRinName")]
 		public bool FirInName {get; set;}
 	}
 	
@@ -169,7 +169,7 @@ public class ModConfig
 		public bool AddToName {get; set;}
 		[JsonPropertyName("addToShortName")]
 		public bool AddToShortName {get; set;}
-		[JsonPropertyName("useAltValueMark")]
+		[JsonPropertyName("useAltValueMarks")]
 		public bool UseAltValueMark {get; set;}
 		[JsonPropertyName("alwaysMarkBannedItems")]
 		public bool AlwaysMarkBannedItems {get; set;}

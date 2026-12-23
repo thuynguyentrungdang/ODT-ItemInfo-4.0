@@ -28,7 +28,7 @@ public record ModMetadata : IModMetadata
     public string Name { get; init; } = "ItemInfo";
     public string Author { get; init; } = "ODT";
     public List<string>? Contributors { get; init; }
-    public SemanticVersioning.Version Version { get; init; } = new("4.0.0");
+    public SemanticVersioning.Version Version { get; init; } = new("4.0.1");
     public SemanticVersioning.Range SptVersion { get; init; } = new("~5.0.0");
     public bool HasPrepatcher { get; init; }
     public List<string>? Incompatibilities { get; init; }
@@ -243,6 +243,9 @@ public class ItemInfo(
 		    {
 			    foreach (List<Reward> rewards in dictionary.Values)
 			    {
+			    	if (rewards is null)
+			    		continue;
+
 				    assortmentUnlocks.AddRange(rewards.Where(reward => reward.Type == RewardType.AssortmentUnlock));
 			    }
 		    }
@@ -327,7 +330,7 @@ public class ItemInfo(
 		    ValueTuple<List<double>, string, List<int>> barterInfo = Utils.BarterInfoGenerator(itemBarters, UserLocale);
 		    List<int> rarityArray = barterInfo.Item3;
 		    int itemRarity = rarityArray.Min();
-		    int slotDensity = Utils.GetItemSlotDensity(itemProperties);
+		    double slotDensity = Utils.GetItemSlotDensity(itemProperties);
 		    bool isBanned = false;
 		    
 		    string fleaPriceString = fleaPrice.ToString(CultureInfo.CurrentCulture);
@@ -378,7 +381,7 @@ public class ItemInfo(
 		         itemHelper.IsOfBaseclass(itemId, BaseClasses.VEST) ||
 		         itemHelper.IsOfBaseclass(itemId, BaseClasses.WEAPON) ||
 		         itemHelper.IsOfBaseclass(itemId, BaseClasses.HELMET_GEAR) ||
-		         templateItem.Parent == "57bef4c42459772e8d35a53b") && // strictly ARMORED_EQUIPMENT
+		         templateItem.Parent == BaseClasses.ARMORED_EQUIPMENT) && // direct children only, also covers custom items
 		         string.IsNullOrEmpty(barterInfo.Item2) &&
 		         !isBanned)
 			    itemRarity = 6;
@@ -767,7 +770,7 @@ public class ItemInfo(
 				    ItemDescription[itemId].UsedForQuestsString = itemQuestInfo + "\n";
 
 				    if (Config.ModQuestInfo.FirInName &&
-				        itemQuestInfo.Contains("✔"))
+				        itemQuestInfo.Contains("(✔)")) // hand-in lines only, unlock lines also hold ✔
 					    Utils.AddToName(itemId, "✔", "append");
 			    }
 		    }
