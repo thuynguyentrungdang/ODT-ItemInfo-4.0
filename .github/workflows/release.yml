@@ -40,14 +40,14 @@ jobs:
 
       - name: Build
         # StagingDir override: csproj default is a Windows-only path (D:\Staging Area)
-        run: dotnet build ODT-ItemInfo-4.0.sln -c Release -p:StagingDir="$RUNNER_TEMP/staging"
+        run: dotnet build ODT-ItemInfo-5.0.sln -c Release -p:StagingDir="$RUNNER_TEMP/staging"
 
       - name: Package
         run: |
-          DLL=$(find bin/Release -name ODT-ItemInfo-4.0.dll | head -n1)
+          DLL=$(find bin/Release -name ODT-ItemInfo-5.0.dll | head -n1)
           [ -n "$DLL" ] || { echo "::error::built dll not found"; exit 1; }
           OUT=$(dirname "$DLL")
-          PKG=package/SPT_Runtime/user/mods/ODT-ItemInfo-4.0
+          PKG=package/SPT_Runtime/user/mods/ODT-ItemInfo-5.0
           mkdir -p "$PKG"
           cp "$OUT"/*.dll "$PKG"/
           cp -r "$OUT"/config "$PKG"/config
