@@ -28,8 +28,8 @@ public record ModMetadata : IModMetadata
     public string Name { get; init; } = "ItemInfo";
     public string Author { get; init; } = "ODT";
     public List<string>? Contributors { get; init; }
-    public SemanticVersioning.Version Version { get; init; } = new("3.1.0");
-    public SemanticVersioning.Range SptVersion { get; init; } = new("~4.1.5");
+    public SemanticVersioning.Version Version { get; init; } = new("4.0.0");
+    public SemanticVersioning.Range SptVersion { get; init; } = new("~5.0.0");
     public bool HasPrepatcher { get; init; }
     public List<string>? Incompatibilities { get; init; }
     public Dictionary<string, SemanticVersioning.Range>? ModDependencies { get; init; }
@@ -306,7 +306,7 @@ public class ItemInfo(
 		    if (itemProperties is null)
 			    continue;
 
-			bool isQuestItem = itemProperties.QuestItem ?? false;
+			bool isQuestItem = itemProperties.QuestItem;
 
 			if (templateItem.Type != "Item" || // Check if the item is a real item and not a "node" type.
 			    itemInHandbook is null || // Ignore "useless" items
@@ -361,7 +361,7 @@ public class ItemInfo(
 		    }
 		    else
 		    {
-			    isBanned = !itemProperties.CanSellOnRagfair ?? false;
+			    isBanned = !itemProperties.CanSellOnRagfair;
 		    }
 
 		    // Rarity handling
@@ -377,6 +377,7 @@ public class ItemInfo(
 		         itemHelper.IsOfBaseclass(itemId, BaseClasses.ARMOR_PLATE) ||
 		         itemHelper.IsOfBaseclass(itemId, BaseClasses.VEST) ||
 		         itemHelper.IsOfBaseclass(itemId, BaseClasses.WEAPON) ||
+		         itemHelper.IsOfBaseclass(itemId, BaseClasses.HELMET_GEAR) ||
 		         templateItem.Parent == "57bef4c42459772e8d35a53b") && // strictly ARMORED_EQUIPMENT
 		         string.IsNullOrEmpty(barterInfo.Item2) &&
 		         !isBanned)
@@ -625,7 +626,7 @@ public class ItemInfo(
 						    totalSlots += grid.Properties?.CellsH * grid.Properties?.CellsV ?? 0;
 					    }
 
-					    double slotEfficiency = Math.Round((double)totalSlots / ((itemProperties.Width ?? 1) * (itemProperties.Height ?? 1)) , 2);
+					    double slotEfficiency = Math.Round((double)totalSlots / (Math.Max(itemProperties.Width, 1) * Math.Max(itemProperties.Height, 1)) , 2);
 
 					    ItemDescription[itemId].SlotEfficiencyString = i18n["Slotefficiency"] +
 					                                                   ": x" +
@@ -843,7 +844,7 @@ public class ItemInfo(
 				        itemRarity == 0)
 				    {
 					    double itemValue = itemInHandbook.Price ?? 0;
-					    int itemSlots = itemProperties.Width * itemProperties.Height ?? 0;
+					    int itemSlots = itemProperties.Width * itemProperties.Height;
 
 					    if (itemSlots > 1)
 						    itemValue = Math.Round(itemValue / itemSlots);
@@ -919,7 +920,7 @@ public class ItemInfo(
 		    if (itemProperties is null)
 			    continue;
 
-		    bool isQuestItem = itemProperties.QuestItem ?? false;
+		    bool isQuestItem = itemProperties.QuestItem;
 
 		    if (templateItem.Type != "Item" || // Check if the item is a real item and not a "node" type.
 		        itemInHandbook is null || // Ignore "useless" items

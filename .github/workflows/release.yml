@@ -52,14 +52,14 @@ jobs:
           cp "$OUT"/*.dll "$PKG"/
           cp -r "$OUT"/config "$PKG"/config
           cd package
-          7z a "../ODT-ItemInfo-4.1_${TAG}.7z" SPT_Runtime
+          7z a "../ODT-ItemInfo-5.0_${TAG}.7z" SPT_Runtime
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
           PRERELEASE: ${{ inputs.prerelease }}
         run: |
-          ARGS=(release create "$TAG" "ODT-ItemInfo-4.1_${TAG}.7z" \
+          ARGS=(release create "$TAG" "ODT-ItemInfo-5.0_${TAG}.7z" \
             --target "$GITHUB_SHA" \
             --title "$TAG" \
             --generate-notes)

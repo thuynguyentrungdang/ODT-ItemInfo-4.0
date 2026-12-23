@@ -13,14 +13,14 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="SPTushonka.Common" Version="4.1.*" />
-        <PackageReference Include="SPTushonka.DI" Version="4.1.*" />
-        <PackageReference Include="SPTushonka.Server.Core" Version="4.1.*" />
-        <PackageReference Include="SPTushonka.Server.Web" Version="4.1.*" />
+        <PackageReference Include="SPTushonka.Common" Version="5.0.0" />
+        <PackageReference Include="SPTushonka.DI" Version="5.0.0" />
+        <PackageReference Include="SPTushonka.Server.Core" Version="5.0.0" />
+        <PackageReference Include="SPTushonka.Server.Web" Version="5.0.0" />
     </ItemGroup>
 
     <PropertyGroup>
-        <SPTPath>F:\SPT_4.1_Server\SPT_Runtime</SPTPath>
+        <SPTPath>F:\SPT_5.0 - Dev\SPT_Runtime</SPTPath>
     </PropertyGroup>
 
     <Target Name="ForceBuild" BeforeTargets="CoreCompile" Inputs="" Outputs="" />

@@ -173,7 +173,9 @@ public static class Utils
 
     public static int GetItemSlotDensity(TemplateItemProperties properties)
     {
-	    return properties.Width * properties.Height / properties.StackMaxSize ?? -1;
+	    return properties.Width == 0 || properties.Height == 0 || properties.StackMaxSize == 0
+		    ? -1
+		    : properties.Width * properties.Height / properties.StackMaxSize;
     }
 
     public static HandbookItem? GetItemInHandbook(string itemId)
@@ -758,6 +760,17 @@ public static class Utils
 		return baseBarterString.ToString();
 	}
 
+	// Quests carry no QuestName: use the English locale, then the quest's own English texts. Empty if neither has one.
+	private static string GetQuestName(MongoId questId, Quest quest)
+	{
+		string? name = _locales["en"].GetValueOrDefault(questId + " name");
+
+		if (string.IsNullOrEmpty(name))
+			name = quest.Localization?.GetValueOrDefault("en")?.GetValueOrDefault(questId + " name");
+
+		return name ?? "";
+	}
+
 	public static string QuestInfoGenerator(string itemId, string locale = "en")
 	{
 		StringBuilder questString = new StringBuilder();
@@ -768,11 +781,9 @@ public static class Utils
 		{
 			MongoId questId = questDict.Key;
 			Quest quest = questDict.Value;
-			string? questName = quest.QuestName;
 			List<QuestCondition>? questCondition = quest.Conditions.AvailableForFinish;
-			
-			if (questName is null ||
-			    questCondition is null)
+
+			if (questCondition is null)
 				continue;
 
 			foreach (QuestCondition condition in questCondition)
@@ -785,7 +796,13 @@ public static class Utils
 				if (condition.ConditionType != "HandoverItem" ||
 				    !targetList.Contains(itemId))
 					continue;
-				
+
+				string questName = GetQuestName(questId, quest);
+
+				// No hand-in line for a quest without a name
+				if (questName == "")
+					continue;
+
 				MongoId trader = _quests[questId].TraderId;
 				string traderName = _locales[locale].GetValueOrDefault(trader + " Nickname", trader);
 
@@ -807,6 +824,12 @@ public static class Utils
 				                   traderName +
 				                   "\n");
 			}
+
+			// Nameless quests without both reward lists are skipped rather than treated as broken data
+			if ((quest.Rewards?.GetValueOrDefault("Started") is null ||
+			     quest.Rewards.GetValueOrDefault("Success") is null) &&
+			    GetQuestName(questId, quest) == "")
+				continue;
 
 			List<Reward> questRewards = [];
 
@@ -871,9 +894,11 @@ public static class Utils
 									? GetItemName(targetItem.Template, locale)
 									: string.Empty);
 							}
-							
+
+							string questName = GetQuestName(questId, quest);
+
 							unlockString.Append("↺ \"" +
-							                    questName +
+							                    (questName == "" ? "?" : questName) +
 							                    "\"" +
 							                    (traderName == questGiverName ? "" : " " + questGiverName) +
 							                    "✔ @ " +
@@ -914,8 +939,7 @@ public static class Utils
 			
 			List<Requirement>? requirements = recipe.Requirements;
 				
-			if (recipe.Locked is null ||
-			    requirements is null ||
+			if (requirements is null ||
 			    ((bool)recipe.Locked &&
 			     requirements.All(x => x.QuestId is not null)))
 				continue;
@@ -1168,6 +1192,10 @@ public static class Utils
 								_logger.Warning($"[ItemInfo] Missing locale key '{requirement.QuestId} name'.");
 								break;
 							}
+
+							// 5.0 quests can have an empty name: no tag, and nothing to warn about
+							if (string.IsNullOrEmpty(questName))
+								break;
 
 							questReq += " (" +
 							            questName +
