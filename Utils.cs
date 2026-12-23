@@ -854,7 +854,8 @@ public static class Utils
 			{
 				foreach (Reward questReward in questRewards)
 				{
-					if (questReward.TraderId is null)
+					// Not "is null": on a union type that is C# 15 pattern matching
+					if (!questReward.TraderId.HasValue)
 						continue;
 					
 					MongoId questGiverId = _quests[questId].TraderId;
